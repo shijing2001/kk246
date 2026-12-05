@@ -1,0 +1,46 @@
+name: pages-connectivity-test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    # 测试期每 30 分钟构建一次，便于观察刷新与失败
+    - cron: "*/30 * * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 写入构建时间
+        run: |
+          now=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S')
+          echo "build at $now"
+          sed -i "s|__BUILD_TIME__|$now|g" index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
